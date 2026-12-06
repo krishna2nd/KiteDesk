@@ -12,7 +12,7 @@ import { WidgetRenderer } from './WidgetRenderer';
 
 interface DashboardViewProps {
   bootReady?: boolean;
-  onOpenSettings: () => void;
+  onOpenSettings: (openWebview?: boolean) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -108,7 +108,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onOpenSettings}
+            onClick={() => onOpenSettings(false)}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
             <Settings className="h-3.5 w-3.5" aria-hidden="true" />
@@ -135,7 +135,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onOpenSettings}
+              onClick={() => onOpenSettings(true)}
               className="cursor-pointer rounded-md bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
             >
               Open Settings &amp; WebView
@@ -159,11 +159,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             All Dashboard Widgets Are Toggled Off
           </h2>
           <p className="mx-auto mt-2 max-w-md text-xs text-slate-600">
-            Enable one or more report widgets in Scraper Settings to render your scraped data on the dashboard.
+            Enable one or more report widgets in Settings to render your scraped data on the dashboard.
           </p>
           <button
             type="button"
-            onClick={onOpenSettings}
+            onClick={() => onOpenSettings(false)}
             className="mt-5 cursor-pointer rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
           >
             Enable Widgets in Settings

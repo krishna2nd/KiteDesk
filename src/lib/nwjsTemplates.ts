@@ -493,7 +493,16 @@ if (typeof window !== 'undefined') {
       webview.setUserAgentOverride(DESKTOP_USER_AGENT);
     }
 
+    function applyDesktopZoom() {
+      if (typeof webview.setZoom === 'function') {
+        try {
+          webview.setZoom(0.8);
+        } catch (e) {}
+      }
+    }
+
     webview.addEventListener('loadstop', () => {
+      applyDesktopZoom();
       if (typeof webview.getURL === 'function') {
         kiteUrlEl.textContent = webview.getURL();
       }
@@ -501,6 +510,7 @@ if (typeof window !== 'undefined') {
     });
 
     webview.addEventListener('contentload', () => {
+      applyDesktopZoom();
       runDomScrape();
       if (!pollTimer) pollTimer = setInterval(runDomScrape, 2000);
     });
@@ -544,10 +554,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .btn-primary { background: #0f172a; color: #ffffff; border: 1px solid #0f172a; padding: 7px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .btn-secondary { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .workspace { flex: 1; display: flex; min-height: 0; }
-.kite-pane { width: 100%; min-width: 1280px; display: flex; flex-direction: column; background: #ffffff; }
+.kite-pane { width: 100%; min-width: 1200px; min-height: 800px; display: flex; flex-direction: column; background: #ffffff; overflow: auto; }
 .kite-pane.hidden, .dashboard-pane.hidden { display: none; }
 .pane-bar { padding: 10px 16px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 12px; color: #64748b; }
-#kite-webview { flex: 1; width: 100%; height: 100%; }
+#kite-webview { flex: 1; width: 100%; min-width: 1200px; min-height: 800px; height: 100%; }
 .dashboard-pane { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
 .metrics-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .metric-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 20px; }

@@ -126,3 +126,27 @@ test('evaluateDomPathTyped extracts arrays, numbers, and JSON objects cleanly', 
   assert.deepEqual(jsonRes.value, { nifty: 26318.4, status: 'OPEN' });
 });
 
+test('scrapePageGroup records individual failedScraperIds when a selector fails to match', async () => {
+  const pageWithBrokenSelector = {
+    ...DEFAULT_PAGE_SCRAPERS[0],
+    scrapers: [
+      ...DEFAULT_PAGE_SCRAPERS[0].scrapers,
+      {
+        id: 'scr-broken-test',
+        labelKey: 'BROKEN_LABEL',
+        name: 'Broken Test Selector',
+        pageUrl: DEFAULT_PAGE_SCRAPERS[0].pageUrl,
+        domPath: "//div[@id='does-not-exist']",
+        timer: 0,
+        active: true,
+      },
+    ],
+  };
+
+  const status = await scraperLayer.scrapePageGroup(pageWithBrokenSelector);
+  assert.equal(status.state, 'error');
+  assert.ok(status.failedScraperIds['scr-broken-test']);
+  assert.equal(status.failedScraperIds['scr-pnl'], undefined);
+});
+
+

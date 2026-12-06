@@ -42,6 +42,7 @@ export interface PageScrapeStatus {
   lastScrapedAt: string | null;
   errorMessage: string | null;
   matchedCount: number;
+  failedScraperIds: Record<string, string>;
 }
 
 export interface DashboardScrapeError {
@@ -349,12 +350,19 @@ class ScraperLayerService {
         lastScrapedAt: null,
         errorMessage: null,
         matchedCount: 0,
+        failedScraperIds: {},
       };
       this.setStatus(page.id, disabledStatus);
       return disabledStatus;
     }
 
     if (page.simulateAuthError) {
+      const failedScraperIds: Record<string, string> = {};
+      for (const s of page.scrapers) {
+        if (s.active) {
+          failedScraperIds[s.id] = `Failed to fetch data from ${page.pageUrl}`;
+        }
+      }
       const errStatus: PageScrapeStatus = {
         pageId: page.id,
         pageUrl: page.pageUrl,
@@ -363,6 +371,7 @@ class ScraperLayerService {
         lastScrapedAt: new Date().toISOString(),
         errorMessage: `Failed to fetch data from ${page.pageUrl} (login session expired or selector blocked).`,
         matchedCount: 0,
+        failedScraperIds,
       };
       this.setStatus(page.id, errStatus);
       return errStatus;
@@ -395,6 +404,12 @@ class ScraperLayerService {
     }
 
     if (!htmlSource.trim()) {
+      const failedScraperIds: Record<string, string> = {};
+      for (const s of page.scrapers) {
+        if (s.active) {
+          failedScraperIds[s.id] = `Empty page DOM from ${page.pageUrl}`;
+        }
+      }
       const errStatus: PageScrapeStatus = {
         pageId: page.id,
         pageUrl: page.pageUrl,
@@ -403,6 +418,7 @@ class ScraperLayerService {
         lastScrapedAt: new Date().toISOString(),
         errorMessage: `Failed to fetch data from ${page.pageUrl} (empty page DOM).`,
         matchedCount: 0,
+        failedScraperIds,
       };
       this.setStatus(page.id, errStatus);
       return errStatus;
@@ -410,6 +426,7 @@ class ScraperLayerService {
 
     const now = new Date().toISOString();
     let matchedCount = 0;
+    const failedScraperIds: Record<string, string> = {};
     const activeScrapers = page.scrapers.filter((s) => s.active);
 
     for (const scraper of activeScrapers) {
@@ -429,6 +446,8 @@ class ScraperLayerService {
           scrapedAt: now,
           synthetic: false,
         });
+      } else {
+        failedScraperIds[scraper.id] = `DOM path "${scraper.domPath}" matched 0 nodes on ${page.pageUrl}`;
       }
     }
 
@@ -486,6 +505,7 @@ class ScraperLayerService {
         lastScrapedAt: now,
         errorMessage: `Failed to fetch data from ${page.pageUrl} (0 DOM paths matched).`,
         matchedCount: 0,
+        failedScraperIds,
       };
       this.setStatus(page.id, errStatus);
       return errStatus;
@@ -495,10 +515,14 @@ class ScraperLayerService {
       pageId: page.id,
       pageUrl: page.pageUrl,
       domain: page.domain,
-      state: 'ok',
+      state: Object.keys(failedScraperIds).length > 0 ? 'error' : 'ok',
       lastScrapedAt: now,
-      errorMessage: null,
+      errorMessage:
+        Object.keys(failedScraperIds).length > 0
+          ? `${Object.keys(failedScraperIds).length} scraper(s) failed on ${page.pageUrl}.`
+          : null,
       matchedCount,
+      failedScraperIds,
     };
     this.setStatus(page.id, okStatus);
     return okStatus;
