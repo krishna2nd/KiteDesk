@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Database, Globe, LayoutGrid } from 'lucide-react';
+import { Card, Menu, Typography } from 'antd';
+import type { MenuProps } from 'antd';
+import {
+  AppstoreOutlined,
+  DatabaseOutlined,
+  GlobalOutlined,
+} from '@ant-design/icons';
 import {
   PageScraper,
   PageScrapeStatus,
@@ -22,29 +28,21 @@ interface SettingsViewProps {
   initialScraperSubTab?: ScraperSubTab;
 }
 
-const SETTINGS_MENU: Array<{
-  id: SettingsSection;
-  label: string;
-  description: string;
-  icon: React.FC<{ className?: string }>;
-}> = [
+const MENU_ITEMS: MenuProps['items'] = [
   {
-    id: 'scrapers',
+    key: 'scrapers',
+    icon: <GlobalOutlined />,
     label: 'Scrapers Settings',
-    description: 'Page rules & desktop WebView',
-    icon: Globe,
   },
   {
-    id: 'widgets',
+    key: 'widgets',
+    icon: <AppstoreOutlined />,
     label: 'Widget Settings',
-    description: 'Toggle & template editor',
-    icon: LayoutGrid,
   },
   {
-    id: 'database',
+    key: 'database',
+    icon: <DatabaseOutlined />,
     label: 'Database Settings',
-    description: 'SQLite tables & external read',
-    icon: Database,
   },
 ];
 
@@ -86,54 +84,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6">
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        {/* Left Navigation Menu */}
         <aside
           aria-label="Settings menu"
-          className="w-full shrink-0 rounded-lg border border-slate-200 bg-white p-2 md:sticky md:top-20 md:w-60"
+          className="w-full shrink-0 md:sticky md:top-20 md:w-60"
         >
-          <div className="px-3 py-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            Settings
-          </div>
-          <nav className="flex flex-row gap-1 overflow-x-auto md:flex-col">
-            {SETTINGS_MENU.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => setActiveSection(item.id)}
-                  className={`flex shrink-0 cursor-pointer items-start gap-2.5 rounded-md px-3 py-2.5 text-left ${
-                    isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      isActive ? 'text-white' : 'text-slate-500'
-                    }`}
-                  />
-                  <div>
-                    <div className="whitespace-nowrap text-xs font-semibold">
-                      {item.label}
-                    </div>
-                    <div
-                      className={`hidden text-[11px] md:block ${
-                        isActive ? 'text-slate-300' : 'text-slate-500'
-                      }`}
-                    >
-                      {item.description}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </nav>
+          <Card size="small" styles={{ body: { padding: 8 } }}>
+            <Typography.Text
+              type="secondary"
+              style={{
+                display: 'block',
+                fontSize: 11,
+                fontWeight: 600,
+                letterSpacing: '0.06em',
+                padding: '4px 12px 8px',
+                textTransform: 'uppercase',
+              }}
+            >
+              Settings
+            </Typography.Text>
+            <Menu
+              mode="inline"
+              selectedKeys={[activeSection]}
+              items={MENU_ITEMS}
+              onClick={(info) => setActiveSection(info.key as SettingsSection)}
+              style={{
+                borderInlineEnd: 'none',
+              }}
+            />
+          </Card>
         </aside>
 
-        {/* Right Content Panel */}
         <section
           aria-label="Settings content panel"
           className="min-w-0 flex-1"

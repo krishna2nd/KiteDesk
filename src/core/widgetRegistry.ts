@@ -8,9 +8,45 @@ export interface DashboardWidget {
   enabled: boolean;
   order: number;
   colSpan: 1 | 2 | 3;
+  heightPx?: number;
   template: string;
   css: string;
   script: string;
+}
+
+export function reorderWidgets(
+  widgets: DashboardWidget[],
+  sourceId: string,
+  targetId: string
+): DashboardWidget[] {
+  if (sourceId === targetId) return widgets;
+  const sorted = [...widgets].sort((a, b) => a.order - b.order);
+  const fromIdx = sorted.findIndex((w) => w.id === sourceId);
+  const toIdx = sorted.findIndex((w) => w.id === targetId);
+  if (fromIdx === -1 || toIdx === -1) return widgets;
+  const [moved] = sorted.splice(fromIdx, 1);
+  sorted.splice(toIdx, 0, moved);
+  return sorted.map((w, idx) => ({ ...w, order: idx + 1 }));
+}
+
+export function resizeWidget(
+  widgets: DashboardWidget[],
+  id: string,
+  size: { colSpan?: 1 | 2 | 3; heightPx?: number | null }
+): DashboardWidget[] {
+  return widgets.map((w) => {
+    if (w.id !== id) return w;
+    const next: DashboardWidget = { ...w };
+    if (size.colSpan === 1 || size.colSpan === 2 || size.colSpan === 3) {
+      next.colSpan = size.colSpan;
+    }
+    if (size.heightPx === null) {
+      delete next.heightPx;
+    } else if (typeof size.heightPx === 'number' && Number.isFinite(size.heightPx)) {
+      next.heightPx = Math.min(Math.max(Math.round(size.heightPx), 100), 640);
+    }
+    return next;
+  });
 }
 
 export const DEFAULT_WIDGETS: DashboardWidget[] = [
@@ -340,6 +376,33 @@ class WidgetRegistryService {
     const next = this.widgets$.value.map((w) =>
       w.id === id ? { ...w, enabled: !w.enabled } : w
     );
+    this.updateWidgets(next);
+  }
+
+  setWidgetEnabled(id: string, enabled: boolean) {
+    const next = this.widgets$.value.map((w) =>
+      w.id === id ? { ...w, enabled } : w
+    );
+    this.updateWidgets(next);
+  }
+
+  reorderWidgets(sourceId: string, targetId: string) {
+    const next = reorderWidgets(this.widgets$.value, sourceId, targetId);
+    this.updateWidgets(next);
+  }
+
+  moveWidget(id: string, direction: 'up' | 'down') {
+    const sorted = [...this.widgets$.value].sort((a, b) => a.order - b.order);
+    const idx = sorted.findIndex((w) => w.id === id);
+    if (idx === -1) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= sorted.length) return;
+    const next = reorderWidgets(sorted, id, sorted[targetIdx].id);
+    this.updateWidgets(next);
+  }
+
+  resizeWidget(id: string, size: { colSpan?: 1 | 2 | 3; heightPx?: number | null }) {
+    const next = resizeWidget(this.widgets$.value, id, size);
     this.updateWidgets(next);
   }
 

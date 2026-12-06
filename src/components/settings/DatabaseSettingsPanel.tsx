@@ -1,5 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Database, Download, ExternalLink, RefreshCw } from 'lucide-react';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Flex,
+  Row,
+  Space,
+  Statistic,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  CheckOutlined,
+  CopyOutlined,
+  DatabaseOutlined,
+  DownloadOutlined,
+  ExportOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import {
   ConfigEntrySummary,
   ExternalReaderSnapshot,
@@ -42,6 +65,69 @@ function formatPayloadPreview(value: unknown, dataJson: string): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return dataJson;
 }
+
+const SCRAPER_DATA_COLUMNS: ColumnsType<StoredScraperDataRow> = [
+  {
+    title: 'Scraper ID',
+    dataIndex: 'scraperId',
+    key: 'scraperId',
+    render: (val: string) => (
+      <Typography.Text type="secondary" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+        {val}
+      </Typography.Text>
+    ),
+  },
+  {
+    title: 'Data Label',
+    dataIndex: 'labelKey',
+    key: 'labelKey',
+    render: (val: string) => (
+      <Typography.Text strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+        {val}
+      </Typography.Text>
+    ),
+  },
+  {
+    title: 'Type',
+    dataIndex: 'valueType',
+    key: 'valueType',
+    render: (val: string) => <Tag style={{ margin: 0, fontFamily: 'var(--font-mono)' }}>{val}</Tag>,
+  },
+  {
+    title: 'Last Updated Data (JSON)',
+    dataIndex: 'dataJson',
+    key: 'dataJson',
+    render: (val: string) => (
+      <Typography.Text
+        code
+        ellipsis={{ tooltip: val }}
+        style={{ maxWidth: 320, fontSize: 11 }}
+      >
+        {val}
+      </Typography.Text>
+    ),
+  },
+  {
+    title: 'Domain',
+    dataIndex: 'domain',
+    key: 'domain',
+    render: (val: string) => <Typography.Text style={{ fontSize: 12 }}>{val}</Typography.Text>,
+  },
+  {
+    title: 'Timestamp',
+    dataIndex: 'updatedAt',
+    key: 'updatedAt',
+    align: 'right',
+    render: (val: string) => (
+      <Typography.Text
+        type="secondary"
+        style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}
+      >
+        {new Date(val).toLocaleTimeString()}
+      </Typography.Text>
+    ),
+  },
+];
 
 export const DatabaseSettingsPanel: React.FC = () => {
   const [subTab, setSubTab] = useState<DatabaseSubTab>('sqlite');
@@ -108,332 +194,302 @@ export const DatabaseSettingsPanel: React.FC = () => {
         ? 'Local SQLite File (WAL Mode)'
         : 'Offline Local Cache (Re-used)';
 
+  const sqliteTabContent = (
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+      <Card
+        size="small"
+        title={
+          <div>
+            <Typography.Text strong style={{ fontSize: 13 }}>
+              SQLite Table: scraper_data (1-to-1 Scraper Map)
+            </Typography.Text>
+            <Typography.Text
+              type="secondary"
+              style={{ display: 'block', fontSize: 11, fontWeight: 400 }}
+            >
+              Every scraper stores one row keyed by scraper_id with its label, type, payload, and timestamp.
+            </Typography.Text>
+          </div>
+        }
+        extra={
+          <Tag style={{ margin: 0, fontFamily: 'var(--font-mono)' }}>
+            PRIMARY KEY (scraper_id)
+          </Tag>
+        }
+        styles={{ body: { padding: 0 } }}
+      >
+        <Table<StoredScraperDataRow>
+          size="small"
+          pagination={false}
+          rowKey="scraperId"
+          dataSource={rows}
+          columns={SCRAPER_DATA_COLUMNS}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No scraped rows stored yet. Click Harvest & Sync SQLite above."
+              />
+            ),
+          }}
+        />
+      </Card>
+
+      <Card size="small" title="SQLite Table: app_config (Offline Reuse)">
+        <Row gutter={[12, 12]}>
+          {configEntries.map((entry) => (
+            <Col key={entry.key} xs={24} sm={12}>
+              <Card size="small">
+                <Flex justify="space-between" align="center">
+                  <div>
+                    <Typography.Text strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+                      {entry.key}
+                    </Typography.Text>
+                    <Typography.Text
+                      type="secondary"
+                      style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                    >
+                      {(entry.byteLength / 1024).toFixed(1)} KB JSON
+                    </Typography.Text>
+                  </div>
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                  >
+                    {new Date(entry.updatedAt).toLocaleTimeString()}
+                  </Typography.Text>
+                </Flex>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      </Card>
+    </Space>
+  );
+
+  const externalTabContent = (
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+      {externalSnapshot ? (
+        <Card
+          size="small"
+          data-testid="external-reader-dashboard"
+          title={
+            <div>
+              <Typography.Text strong style={{ fontSize: 13 }}>
+                External App Dashboard Preview (Read-Only SQLite Connection)
+              </Typography.Text>
+              <Typography.Text
+                type="secondary"
+                style={{
+                  display: 'block',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 11,
+                  fontWeight: 400,
+                }}
+              >
+                Opened {externalSnapshot.dbPath} with readOnly: true at{' '}
+                {new Date(externalSnapshot.readAt).toLocaleTimeString()} ·{' '}
+                {externalSnapshot.entries.length} labels loaded
+              </Typography.Text>
+            </div>
+          }
+          extra={
+            <Tag color="success" style={{ margin: 0, fontFamily: 'var(--font-mono)' }}>
+              READ-ONLY VERIFIED
+            </Tag>
+          }
+        >
+          <Row gutter={[12, 12]}>
+            {externalSnapshot.entries.map((entry) => (
+              <Col key={entry.scraperId} xs={24} md={12} lg={8}>
+                <Card size="small" style={{ backgroundColor: '#f8fafc' }}>
+                  <Flex justify="space-between" align="center" gap={8}>
+                    <Typography.Text strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+                      {entry.labelKey}
+                    </Typography.Text>
+                    <Tag style={{ margin: 0, fontFamily: 'var(--font-mono)' }}>
+                      {entry.valueType}
+                    </Tag>
+                  </Flex>
+                  <div className="mt-2 max-h-20 overflow-auto break-words font-mono text-xs text-slate-800">
+                    {formatPayloadPreview(entry.value, entry.dataJson)}
+                  </div>
+                  <Flex justify="space-between" align="center" style={{ marginTop: 8 }}>
+                    <Typography.Text
+                      type="secondary"
+                      style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                    >
+                      {entry.scraperId}
+                    </Typography.Text>
+                    <Typography.Text
+                      type="secondary"
+                      style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}
+                    >
+                      {new Date(entry.updatedAt).toLocaleTimeString()}
+                    </Typography.Text>
+                  </Flex>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        </Card>
+      ) : (
+        <Card size="small">
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Click Read SQLite as External App above to verify read-only access from a separate database connection."
+          />
+        </Card>
+      )}
+
+      <Card
+        size="small"
+        title={
+          <Typography.Text strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+            external-reader-app.mjs (Read From Another App)
+          </Typography.Text>
+        }
+        extra={
+          <Button
+            size="small"
+            icon={copiedCode ? <CheckOutlined style={{ color: '#16a34a' }} /> : <CopyOutlined />}
+            onClick={handleCopySnippet}
+          >
+            {copiedCode ? 'Copied' : 'Copy'}
+          </Button>
+        }
+        styles={{ body: { padding: 0 } }}
+      >
+        <pre className="m-0 overflow-auto whitespace-pre-wrap break-words bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100">
+          {EXTERNAL_APP_SNIPPET}
+        </pre>
+      </Card>
+    </Space>
+  );
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+      <Flex wrap="wrap" justify="space-between" align="center" gap={12}>
         <div className="max-w-xl">
-          <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+          <Typography.Title level={4} style={{ margin: 0 }}>
             Database Settings
-          </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
+          </Typography.Title>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             Local WAL-mode SQLite storage in{' '}
-            <span className="font-mono text-slate-700">{status.dbPath}</span> for offline configuration reuse and 1-to-1 scraper data access.
-          </p>
+            <Typography.Text code style={{ fontSize: 11 }}>
+              {status.dbPath}
+            </Typography.Text>{' '}
+            for offline configuration reuse and 1-to-1 scraper data access.
+          </Typography.Text>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleSyncAndHarvest}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Harvest &amp; Sync SQLite</span>
-          </button>
-
-          <a
+        <Space wrap>
+          <Button icon={<ReloadOutlined />} onClick={handleSyncAndHarvest}>
+            Harvest &amp; Sync SQLite
+          </Button>
+          <Button
             href="/api/sqlite/download"
             download="kitedesk.sqlite"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            icon={<DownloadOutlined />}
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Download .sqlite DB</span>
-          </a>
-
-          <button
-            type="button"
+            Download .sqlite DB
+          </Button>
+          <Button
+            type="primary"
+            icon={<ExportOutlined />}
+            loading={readingExternal}
             onClick={handleReadExternalApp}
-            disabled={readingExternal}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
           >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {readingExternal ? 'Reading SQLite...' : 'Read SQLite as External App'}
-            </span>
-          </button>
-        </div>
-      </div>
+            {readingExternal ? 'Reading SQLite...' : 'Read SQLite as External App'}
+          </Button>
+        </Space>
+      </Flex>
 
-      {/* Horizontal Sub-section Tabs */}
-      <div
-        role="tablist"
-        aria-label="Database sub-sections"
-        className="flex items-center gap-6 overflow-x-auto border-b border-slate-200"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'sqlite'}
-          onClick={() => setSubTab('sqlite')}
-          className={`relative cursor-pointer whitespace-nowrap pb-2.5 text-xs font-semibold ${
-            subTab === 'sqlite' ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          SQLite Tables &amp; Data ({rows.length})
-          {subTab === 'sqlite' && (
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-900"
+      <Row gutter={[12, 12]}>
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="Storage Mode"
+              value={storageLabel}
+              prefix={<DatabaseOutlined />}
+              styles={{ content: { fontSize: 13, fontWeight: 600 } }}
             />
-          )}
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'external'}
-          onClick={() => setSubTab('external')}
-          className={`relative cursor-pointer whitespace-nowrap pb-2.5 text-xs font-semibold ${
-            subTab === 'external' ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          External App Reader
-          {subTab === 'external' && (
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-900"
-            />
-          )}
-        </button>
-      </div>
-
-      {/* Storage Metrics Strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-          <div className="text-xs font-medium text-slate-500">Storage Mode</div>
-          <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-            <Database className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-            <span>{storageLabel}</span>
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-slate-500">
-            journal_mode = {status.journalMode}
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-          <div className="text-xs font-medium text-slate-500">1-to-1 Scraper Entries</div>
-          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900">
-            {rows.length}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500">
-            1 row per scraper_id
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-          <div className="text-xs font-medium text-slate-500">Stored Config Keys</div>
-          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900">
-            {configEntries.length || status.configCount}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500">
-            page_scrapers · dashboard_widgets
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-          <div className="text-xs font-medium text-slate-500">File Size &amp; Sync</div>
-          <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
-            {status.fileSizeBytes > 0
-              ? `${(status.fileSizeBytes / 1024).toFixed(1)} KB`
-              : 'Ready'}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500">
-            {status.offlineReused
-              ? 'Offline cache active'
-              : status.lastSyncedAt
-                ? `Synced ${new Date(status.lastSyncedAt).toLocaleTimeString()}`
-                : 'Waiting for initial sync'}
-          </div>
-        </div>
-      </div>
-
-      {externalError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
-        >
-          {externalError}
-        </div>
-      )}
-
-      {subTab === 'sqlite' && (
-        <div className="space-y-4">
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  SQLite Table: scraper_data (1-to-1 Scraper Map)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Every scraper stores one row keyed by scraper_id with its label, type, payload, and timestamp.
-                </p>
-              </div>
-              <span className="font-mono text-[11px] text-slate-500">
-                PRIMARY KEY (scraper_id)
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
-                    <th className="px-4 py-2 font-medium">Scraper ID</th>
-                    <th className="px-4 py-2 font-medium">Data Label</th>
-                    <th className="px-4 py-2 font-medium">Type</th>
-                    <th className="px-4 py-2 font-medium">Last Updated Data (JSON)</th>
-                    <th className="px-4 py-2 font-medium">Domain</th>
-                    <th className="px-4 py-2 text-right font-medium">Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                        No scraped rows stored yet. Click Harvest &amp; Sync SQLite above.
-                      </td>
-                    </tr>
-                  ) : (
-                    rows.map((row) => (
-                      <tr key={row.scraperId} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600">
-                          {row.scraperId}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-slate-900">
-                          {row.labelKey}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600">
-                          {row.valueType}
-                        </td>
-                        <td
-                          className="max-w-sm truncate px-4 py-2.5 font-mono text-[11px] text-slate-800"
-                          title={row.dataJson}
-                        >
-                          {row.dataJson}
-                        </td>
-                        <td className="px-4 py-2.5 text-slate-600">{row.domain}</td>
-                        <td className="px-4 py-2.5 text-right font-mono text-[11px] tabular-nums text-slate-500">
-                          {new Date(row.updatedAt).toLocaleTimeString()}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="rounded-lg border border-slate-200 bg-white p-4">
-            <h2 className="text-sm font-semibold text-slate-900">
-              SQLite Table: app_config (Offline Reuse)
-            </h2>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {configEntries.map((entry) => (
-                <div
-                  key={entry.key}
-                  className="flex items-center justify-between rounded-md border border-slate-200 px-3.5 py-2 text-xs"
-                >
-                  <div>
-                    <div className="font-mono font-semibold text-slate-900">{entry.key}</div>
-                    <div className="font-mono text-[11px] text-slate-500">
-                      {(entry.byteLength / 1024).toFixed(1)} KB JSON
-                    </div>
-                  </div>
-                  <div className="font-mono text-[11px] tabular-nums text-slate-500">
-                    {new Date(entry.updatedAt).toLocaleTimeString()}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {subTab === 'external' && (
-        <div className="space-y-4">
-          {externalSnapshot ? (
-            <section
-              aria-label="External Reader App Dashboard"
-              data-testid="external-reader-dashboard"
-              className="space-y-4 rounded-lg border border-slate-300 bg-white p-4"
+            <Typography.Text
+              type="secondary"
+              style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    External App Dashboard Preview (Read-Only SQLite Connection)
-                  </h2>
-                  <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                    Opened {externalSnapshot.dbPath} with readOnly: true at{' '}
-                    {new Date(externalSnapshot.readAt).toLocaleTimeString()} ·{' '}
-                    {externalSnapshot.entries.length} labels loaded
-                  </p>
-                </div>
-                <span className="rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-800">
-                  READ-ONLY VERIFIED
-                </span>
-              </div>
+              journal_mode = {status.journalMode}
+            </Typography.Text>
+          </Card>
+        </Col>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {externalSnapshot.entries.map((entry) => (
-                  <div
-                    key={entry.scraperId}
-                    className="rounded-md border border-slate-200 bg-slate-50/70 p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-900">
-                        {entry.labelKey}
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-500">
-                        {entry.valueType}
-                      </span>
-                    </div>
-                    <div className="mt-2 max-h-20 overflow-auto break-words font-mono text-xs text-slate-800">
-                      {formatPayloadPreview(entry.value, entry.dataJson)}
-                    </div>
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-mono">{entry.scraperId}</span>
-                      <span className="font-mono tabular-nums">
-                        {new Date(entry.updatedAt).toLocaleTimeString()}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : (
-            <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-xs text-slate-600">
-              Click <span className="font-semibold text-slate-900">Read SQLite as External App</span> above to verify read-only access from a separate database connection.
-            </div>
-          )}
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="1-to-1 Scraper Entries"
+              value={rows.length}
+              styles={{ content: { fontFamily: 'var(--font-mono)', fontSize: 20 } }}
+            />
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              1 row per scraper_id
+            </Typography.Text>
+          </Card>
+        </Col>
 
-          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-              <span className="font-mono text-xs font-semibold text-slate-900">
-                external-reader-app.mjs (Read From Another App)
-              </span>
-              <button
-                type="button"
-                onClick={handleCopySnippet}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                {copiedCode ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <pre className="overflow-auto whitespace-pre-wrap break-words bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100">
-              {EXTERNAL_APP_SNIPPET}
-            </pre>
-          </div>
-        </div>
-      )}
-    </div>
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="Stored Config Keys"
+              value={configEntries.length || status.configCount}
+              styles={{ content: { fontFamily: 'var(--font-mono)', fontSize: 20 } }}
+            />
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              page_scrapers · dashboard_widgets
+            </Typography.Text>
+          </Card>
+        </Col>
+
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="File Size & Sync"
+              value={
+                status.fileSizeBytes > 0
+                  ? `${(status.fileSizeBytes / 1024).toFixed(1)} KB`
+                  : 'Ready'
+              }
+              styles={{ content: { fontFamily: 'var(--font-mono)', fontSize: 18 } }}
+            />
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              {status.offlineReused
+                ? 'Offline cache active'
+                : status.lastSyncedAt
+                  ? `Synced ${new Date(status.lastSyncedAt).toLocaleTimeString()}`
+                  : 'Waiting for initial sync'}
+            </Typography.Text>
+          </Card>
+        </Col>
+      </Row>
+
+      {externalError && <Alert type="error" showIcon title={externalError} />}
+
+      <Tabs
+        activeKey={subTab}
+        onChange={(key) => setSubTab(key as DatabaseSubTab)}
+        items={[
+          {
+            key: 'sqlite',
+            label: `SQLite Tables & Data (${rows.length})`,
+            children: sqliteTabContent,
+          },
+          {
+            key: 'external',
+            label: 'External App Reader',
+            children: externalTabContent,
+          },
+        ]}
+      />
+    </Space>
   );
 };

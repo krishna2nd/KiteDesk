@@ -115,7 +115,15 @@ export function compileWidgetDocument(
           console.error('Widget script error:', err);
         }
         function notifyHeight() {
-          var h = document.documentElement.scrollHeight || document.body.scrollHeight;
+          var contentHeight = 0;
+          for (var i = 0; i < document.body.children.length; i++) {
+            var el = document.body.children[i];
+            if (el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') {
+              var rect = el.getBoundingClientRect();
+              contentHeight = Math.max(contentHeight, Math.ceil(rect.bottom));
+            }
+          }
+          var h = contentHeight || document.body.scrollHeight;
           window.parent.postMessage({ type: 'kitedesk-widget-height', id: ${JSON.stringify(widget.id)}, height: h }, '*');
         }
         notifyHeight();

@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, RefreshCw, Settings, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Empty, Flex, Layout, Row, Space, Typography } from 'antd';
+import {
+  CloseOutlined,
+  FullscreenExitOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+} from '@ant-design/icons';
 import { widgetRegistry, DashboardWidget } from '../core/widgetRegistry';
 import { dataLayer, DataLayerMap } from '../core/dataLayer';
+import { compileWidgetDocument } from '../core/renderEngine';
 import {
   scraperLayer,
   DashboardScrapeError,
@@ -31,6 +38,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     () => sqliteBridge.status$.value
   );
   const [harvesting, setHarvesting] = useState(false);
+  const [fullWindowWidgetId, setFullWindowWidgetId] = useState<string | null>(null);
 
   useEffect(() => {
     const subWidgets = widgetRegistry.widgets$.subscribe(setWidgets);
@@ -50,11 +58,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   useEffect(() => {
     if (!bootReady) return;
-    // Run once when Dashboard loads after SQLite hydration (emits at most one error banner on failure)
     scraperLayer.resetDashboardErrorGate();
     void scraperLayer.harvestAll({ isDashboardLoad: true });
     scraperLayer.restartTimers();
   }, [bootReady]);
+
+  useEffect(() => {
+    if (!fullWindowWidgetId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullWindowWidgetId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullWindowWidgetId]);
 
   const handleManualReharvest = async () => {
     setHarvesting(true);
@@ -66,118 +82,218 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
+  const handleCloseAndDeactivateWidget = (widgetId: string) => {
+    if (fullWindowWidgetId === widgetId) {
+      setFullWindowWidgetId(null);
+    }
+    widgetRegistry.setWidgetEnabled(widgetId, false);
+  };
+
   const enabledWidgets = [...widgets]
     .filter((w) => w.enabled)
     .sort((a, b) => a.order - b.order);
 
+  const activeFullWidget = useMemo(
+    () => enabledWidgets.find((w) => w.id === fullWindowWidgetId) || null,
+    [enabledWidgets, fullWindowWidgetId]
+  );
+
+  const fullWindowCompiled = useMemo(
+    () => (activeFullWidget ? compileWidgetDocument(activeFullWidget, dataMap) : null),
+    [activeFullWidget, dataMap]
+  );
+
   const activePagesCount = pageScrapers.filter((p) => p.active).length;
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-6 px-6 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6">
+      <Flex wrap="wrap" justify="space-between" align="center" gap={16}>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <Typography.Title level={4} style={{ margin: 0 }}>
             Custom Widget Dashboard
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span>{enabledWidgets.length} active widgets</span>
-            <span aria-hidden="true">·</span>
-            <span>{activePagesCount} active page scrapers</span>
-            <span aria-hidden="true">·</span>
-            <span>
+          </Typography.Title>
+          <Space size={8} wrap style={{ marginTop: 4 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {enabledWidgets.length} active widgets
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              ·
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {activePagesCount} active page scrapers
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              ·
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {storageStatus.mode === 'offline-cache'
                 ? 'Offline Cache Re-used'
                 : `SQLite (${storageStatus.dataCount} entries)`}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              ·
+            </Typography.Text>
+            <Typography.Text
+              type="secondary"
+              code
+              style={{ fontSize: 12, background: 'transparent', border: 'none', padding: 0 }}
+            >
               Data Layer updated {String(dataMap.LAST_UPDATED || '--')}
-            </span>
-          </div>
+            </Typography.Text>
+          </Space>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+        <Space wrap>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={harvesting}
             onClick={handleManualReharvest}
-            disabled={harvesting}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${harvesting ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>Re-harvest Data</span>
-          </button>
-          <button
-            type="button"
+            Re-harvest Data
+          </Button>
+          <Button
+            icon={<SettingOutlined />}
             onClick={() => onOpenSettings(false)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
-            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Configure Widgets &amp; Scrapers</span>
-          </button>
-        </div>
-      </div>
+            Configure Widgets &amp; Scrapers
+          </Button>
+        </Space>
+      </Flex>
 
-      {/* Single consolidated error notification shown once per dashboard load when a scraper fails */}
       {loadError && !loadError.acknowledged && (
-        <div
-          role="alert"
+        <Alert
+          type="error"
+          showIcon
+          closable={{ onClose: () => scraperLayer.dismissDashboardError() }}
           data-testid="dashboard-scrape-error"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-            <div>
-              <div className="font-semibold">Scraper Fetch Error</div>
-              <p className="mt-0.5 text-xs text-red-800">{loadError.message}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          title="Scraper Fetch Error"
+          description={loadError.message}
+          action={
+            <Button
+              size="small"
+              type="primary"
+              danger
               onClick={() => onOpenSettings(true)}
-              className="cursor-pointer rounded-md bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
             >
               Open Settings &amp; WebView
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss scraper error"
-              onClick={() => scraperLayer.dismissDashboardError()}
-              className="cursor-pointer rounded-md p-1 text-red-700 hover:bg-red-100"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+            </Button>
+          }
+        />
       )}
 
-      {/* Dynamic Widget Grid driven by WidgetRegistry + DataLayer + RenderEngine */}
       {enabledWidgets.length === 0 ? (
-        <section className="rounded-lg border border-slate-200 bg-white p-10 text-center">
-          <h2 className="text-base font-semibold text-slate-900">
-            All Dashboard Widgets Are Toggled Off
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-xs text-slate-600">
-            Enable one or more report widgets in Settings to render your scraped data on the dashboard.
-          </p>
-          <button
-            type="button"
-            onClick={() => onOpenSettings(false)}
-            className="mt-5 cursor-pointer rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+        <Card>
+          <Empty
+            description={
+              <Flex vertical gap={4}>
+                <Typography.Text strong>
+                  All Dashboard Widgets Are Toggled Off
+                </Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Enable one or more report widgets in Settings to render your scraped data on the dashboard.
+                </Typography.Text>
+              </Flex>
+            }
           >
-            Enable Widgets in Settings
-          </button>
-        </section>
+            <Button type="primary" onClick={() => onOpenSettings(false)}>
+              Enable Widgets in Settings
+            </Button>
+          </Empty>
+        </Card>
       ) : (
-        <section
-          aria-label="Active dashboard widgets"
-          className="grid grid-cols-1 gap-4 lg:grid-cols-3"
-        >
-          {enabledWidgets.map((widget) => (
-            <WidgetRenderer key={widget.id} widget={widget} dataMap={dataMap} />
-          ))}
+        <section aria-label="Active dashboard widgets">
+          <Row gutter={[16, 16]}>
+            {enabledWidgets.map((widget) => (
+              <WidgetRenderer
+                key={widget.id}
+                widget={widget}
+                dataMap={dataMap}
+                onFullWindow={(w) => setFullWindowWidgetId(w.id)}
+                onCloseWidget={handleCloseAndDeactivateWidget}
+              />
+            ))}
+          </Row>
         </section>
+      )}
+
+      {activeFullWidget && fullWindowCompiled && (
+        <Layout
+          data-testid="widget-fullwindow-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeFullWidget.title} full window view`}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            width: '100vw',
+            height: '100vh',
+            zIndex: 1000,
+            backgroundColor: '#ffffff',
+          }}
+        >
+          <Layout.Header
+            style={{
+              height: 48,
+              lineHeight: '48px',
+              paddingInline: 20,
+              backgroundColor: '#ffffff',
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Space size={10}>
+              <Typography.Text strong style={{ fontSize: 14 }}>
+                {activeFullWidget.title}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Full Window View
+              </Typography.Text>
+            </Space>
+
+            <Space size={8}>
+              <Button
+                size="small"
+                icon={<FullscreenExitOutlined />}
+                data-testid="exit-fullwindow-btn"
+                onClick={() => setFullWindowWidgetId(null)}
+              >
+                Exit Full Window
+              </Button>
+              <Button
+                size="small"
+                danger
+                icon={<CloseOutlined />}
+                data-testid="fullwindow-deactivate-btn"
+                onClick={() => handleCloseAndDeactivateWidget(activeFullWidget.id)}
+              >
+                Close &amp; Deactivate
+              </Button>
+            </Space>
+          </Layout.Header>
+
+          <Layout.Content
+            style={{
+              width: '100%',
+              height: 'calc(100vh - 48px)',
+              backgroundColor: '#ffffff',
+              overflow: 'hidden',
+            }}
+          >
+            <iframe
+              title={`${activeFullWidget.title} (Full Window)`}
+              sandbox="allow-scripts"
+              srcDoc={fullWindowCompiled.srcDoc}
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 0,
+                display: 'block',
+              }}
+            />
+          </Layout.Content>
+        </Layout>
       )}
     </div>
   );

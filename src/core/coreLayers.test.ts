@@ -4,7 +4,7 @@ import { evaluateDomPathOnHtml, isXPathExpression } from './domPathEvaluator';
 import { scraperLayer, DEFAULT_PAGE_SCRAPERS } from './scraperLayer';
 import { dataLayer } from './dataLayer';
 import { compileWidgetDocument, extractTemplateParts } from './renderEngine';
-import { DEFAULT_WIDGETS } from './widgetRegistry';
+import { DEFAULT_WIDGETS, reorderWidgets, resizeWidget } from './widgetRegistry';
 import { KITE_POSITIONS_HTML_SAMPLE } from '../lib/kiteHarvester';
 
 test('isXPathExpression distinguishes XPath from CSS selectors', () => {
@@ -148,5 +148,34 @@ test('scrapePageGroup records individual failedScraperIds when a selector fails 
   assert.ok(status.failedScraperIds['scr-broken-test']);
   assert.equal(status.failedScraperIds['scr-pnl'], undefined);
 });
+
+test('reorderWidgets moves widget to target slot and normalizes sequential order', () => {
+  const reordered = reorderWidgets(
+    DEFAULT_WIDGETS,
+    'widget-positions-table',
+    'widget-trader-profile'
+  );
+  assert.equal(reordered[0].id, 'widget-positions-table');
+  assert.equal(reordered[0].order, 1);
+  assert.equal(reordered[1].id, 'widget-trader-profile');
+  assert.equal(reordered[1].order, 2);
+});
+
+test('resizeWidget updates colSpan and clamps custom heightPx cleanly', () => {
+  const resized = resizeWidget(DEFAULT_WIDGETS, 'widget-trader-profile', {
+    colSpan: 2,
+    heightPx: 260,
+  });
+  const target = resized.find((w) => w.id === 'widget-trader-profile');
+  assert.equal(target?.colSpan, 2);
+  assert.equal(target?.heightPx, 260);
+
+  const clamped = resizeWidget(resized, 'widget-trader-profile', { heightPx: 40 });
+  assert.equal(clamped.find((w) => w.id === 'widget-trader-profile')?.heightPx, 100);
+
+  const autoHeight = resizeWidget(clamped, 'widget-trader-profile', { heightPx: null });
+  assert.equal(autoHeight.find((w) => w.id === 'widget-trader-profile')?.heightPx, undefined);
+});
+
 
 

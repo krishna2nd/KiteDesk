@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { ConfigProvider, App as AntApp, Layout } from 'antd';
 import { TopBar, AppTab } from './components/TopBar';
 import { DashboardView } from './components/DashboardView';
 import { SettingsView, SettingsSection, ScraperSubTab } from './components/SettingsView';
@@ -60,24 +61,54 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <TopBar activeTab={activeTab} onSelectTab={setActiveTab} />
+    <ConfigProvider
+      theme={{
+        token: {
+          colorPrimary: '#0f172a',
+          colorBgLayout: '#f8fafc',
+          borderRadius: 8,
+          fontFamily:
+            '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        },
+        components: {
+          Layout: {
+            headerBg: '#ffffff',
+            headerPadding: '0 24px',
+            headerHeight: 56,
+            siderBg: '#ffffff',
+            bodyBg: '#f8fafc',
+          },
+          Menu: {
+            itemSelectedBg: '#0f172a',
+            itemSelectedColor: '#ffffff',
+            horizontalItemSelectedColor: '#0f172a',
+          },
+          Card: {
+            headerBg: '#f8fafc',
+          },
+        },
+      }}
+    >
+      <AntApp>
+        <Layout style={{ minHeight: '100vh' }}>
+          <TopBar activeTab={activeTab} onSelectTab={setActiveTab} />
+          <Layout.Content>
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                bootReady={bootReady}
+                onOpenSettings={(openWebview) => handleOpenSettings(Boolean(openWebview))}
+              />
+            )}
 
-      <main>
-        {activeTab === 'dashboard' && (
-          <DashboardView
-            bootReady={bootReady}
-            onOpenSettings={(openWebview) => handleOpenSettings(Boolean(openWebview))}
-          />
-        )}
-
-        {activeTab === 'settings' && (
-          <SettingsView
-            initialSection={settingsSection}
-            initialScraperSubTab={scraperSubTab}
-          />
-        )}
-      </main>
-    </div>
+            {activeTab === 'settings' && (
+              <SettingsView
+                initialSection={settingsSection}
+                initialScraperSubTab={scraperSubTab}
+              />
+            )}
+          </Layout.Content>
+        </Layout>
+      </AntApp>
+    </ConfigProvider>
   );
 }
