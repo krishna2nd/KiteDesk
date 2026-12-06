@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KiteDesk — NW.js Zerodha Kite DOM Dashboard</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">KiteDesk</div>
+        <div class="session-meta" id="session-meta">Waiting for Kite login in full desktop mode...</div>
+        <div class="topbar-actions">
+          <button id="btn-view-kite" class="btn-secondary" type="button">Show Kite Desktop</button>
+          <button id="btn-open-positions" class="btn-secondary" type="button">Open Positions Page</button>
+          <button id="btn-harvest-now" class="btn-primary" type="button">Scrape DOM Now</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <!-- Full desktop width Kite WebView so Kite renders desktop table[aria-label="Positions"] -->
+        <section class="kite-pane" id="kite-pane">
+          <div class="pane-bar">
+            <span class="pane-title">Zerodha Kite (Full Desktop Mode)</span>
+            <span class="pane-url" id="kite-url">https://kite.zerodha.com</span>
+          </div>
+          <webview
+            id="kite-webview"
+            src="https://kite.zerodha.com"
+            partition="persist:zerodha_kite"
+            allownw
+          ></webview>
+        </section>
+
+        <section class="dashboard-pane" id="dashboard-pane">
+          <div class="metrics-row">
+            <article class="metric-card">
+              <div class="metric-label">User Name</div>
+              <div class="metric-value" id="dash-user-name">Not signed in</div>
+              <div class="metric-sub" id="dash-client-id">Complete login in Kite Desktop tab</div>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-label">Current NIFTY 50 Level</div>
+              <div class="metric-value mono" id="dash-nifty-level">--</div>
+              <div class="metric-sub mono" id="dash-nifty-change">Waiting for market watch DOM</div>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-label">Position Status</div>
+              <div class="metric-value mono" id="dash-total-pnl">--</div>
+              <div class="metric-sub" id="dash-pos-summary">0 open · 0 closed</div>
+            </article>
+          </div>
+
+          <div class="table-card">
+            <div class="table-header">
+              <h2>Positions (DOM Scraped)</h2>
+              <div class="filter-group">
+                <button class="filter-btn active" data-filter="all" type="button">All</button>
+                <button class="filter-btn" data-filter="open" type="button">Open</button>
+                <button class="filter-btn" data-filter="closed" type="button">Closed</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Instrument</th>
+                    <th>Status</th>
+                    <th class="num">Qty.</th>
+                    <th class="num">Avg.</th>
+                    <th class="num">LTP</th>
+                    <th class="num">P&amp;L</th>
+                    <th class="num">Chg.</th>
+                  </tr>
+                </thead>
+                <tbody id="positions-tbody">
+                  <tr>
+                    <td colspan="8" class="empty-cell">
+                      Sign in to Zerodha Kite in full desktop mode to begin scraping #page-content.positions.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="harvester.js"></script>
+    <script src="dashboard.js"></script>
+  </body>
+</html>

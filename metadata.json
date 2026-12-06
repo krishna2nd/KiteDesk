@@ -1,0 +1,6 @@
+{
+  "name": "KiteDesk — NW.js Zerodha Kite Harvester & Dashboard",
+  "description": "NW.js desktop app and custom trading dashboard that loads Zerodha Kite, detects login success, and harvests trader name, live NIFTY 50 level, and position status.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "kitedesk-nwjs",
+  "version": "1.0.0",
+  "description": "NW.js desktop app that opens Zerodha Kite in full desktop mode, detects login success, navigates to Positions, and harvests data exclusively via DOM scraping.",
+  "main": "index.html",
+  "node-remote": "https://*.zerodha.com/*",
+  "chromium-args": "--disable-features=SameSiteByDefaultCookies --force-device-scale-factor=1",
+  "window": {
+    "title": "KiteDesk — Zerodha Kite Custom Dashboard",
+    "width": 1440,
+    "height": 900,
+    "min_width": 1280,
+    "min_height": 720,
+    "position": "center",
+    "frame": true,
+    "resizable": true
+  },
+  "webkit": {
+    "plugin": false
+  }
+}
